@@ -15,7 +15,7 @@ export class ReleasePolicy {
   static CONTRACT = "opc-release-review/1";
 
   /** Changes whenever a rule changes, so a verdict names the rules it used. */
-  static VERSION = "2026-12-15.4";
+  static VERSION = "2026-12-15.5";
 
   /** A card the desk passes is at most this long. */
   static MAX_CARD = 110;
@@ -61,17 +61,24 @@ export class ReleasePolicy {
   static NOT_PHONE = /\b(19|20)\d{2}([-.])\d{2}\2\d{2}\b|\b(19|20)\d{6}\b|\bv?\d{1,3}(\.\d{1,3}){2,}\b/gi;
 
   /**
-   * Characters a reader cannot see: format characters such as zero-width spaces and joiners,
-   * bidi controls, other controls, private-use and unassigned code points. Hidden inside a
-   * word ("guaran<ZWSP>teed") they would slip the word past the rules.
+   * Characters a reader cannot see: Unicode's default-ignorable code points (zero-width
+   * spaces and joiners, variation selectors, the combining grapheme joiner, Hangul fillers),
+   * other format and control characters, private-use and unassigned code points; and a
+   * combining mark left on a Latin letter or a digit after NFC, which no keyboard writes.
+   * Hidden inside a word ("guaran<U+034F>teed") they would slip the word past the rules.
    */
-  static INVISIBLE = /[\p{Cf}\p{Cc}\p{Co}\p{Cn}]/u;
+  static INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Co}\p{Cn}]|[\p{Script=Latin}\p{Nd}]\p{M}/u;
 
   /**
-   * A word that mixes Latin letters with Cyrillic or Greek ones, such as "2х fаster" with
-   * Cyrillic х and а: it reads as English but no English rule matches it.
+   * Look-alike letters: a word with at least two Latin letters and a letter of any other
+   * script ("fаster" with Cyrillic а, "gսaranteed" with Armenian ս), or a digit followed
+   * by a Cyrillic, Greek or Armenian letter ("2х"). A whole word in another script, and a
+   * unit such as "kΩ", are plain text.
    */
-  static MIXED_SCRIPT = /(?=[\p{L}\p{M}]*\p{Script=Latin})(?=[\p{L}\p{M}]*[\p{Script=Cyrillic}\p{Script=Greek}])[\p{L}\p{M}]+/u;
+  static MIXED_SCRIPT = /(?=(?:[\p{L}\p{M}]*\p{Script=Latin}){2})(?=[\p{L}\p{M}]*[\p{L}--\p{Script=Latin}])[\p{L}\p{M}]+|\p{Nd}[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/v;
+
+  /** Emoji, with their variation selector and zero-width-joiner sequences, which are visible. */
+  static EMOJI = /\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*/gu;
 
   /** The separator between parts: a pipe, ASCII or full-width, with any spaces around it. */
   static SEPARATOR = /\s*[|｜]\s*/;
@@ -182,7 +189,8 @@ export class ReleasePolicy {
     if (!parsed.hasSource || !parsed.source) {
       findings.push(ReleasePolicy.finding("R1", "source", "Add \"Source: <link>\", or \"Source: none\" when the claim needs no proof."));
     }
-    if (ReleasePolicy.INVISIBLE.test(parsed.raw) || ReleasePolicy.MIXED_SCRIPT.test(parsed.raw.normalize("NFKC"))) {
+    const text = parsed.raw.replace(ReleasePolicy.EMOJI, "");
+    if (ReleasePolicy.INVISIBLE.test(text) || ReleasePolicy.MIXED_SCRIPT.test(text)) {
       findings.push(ReleasePolicy.finding("R1", "card", "Use plain text: remove invisible characters and letters from another alphabet inside a word."));
     }
     if (!findings.length && !parsed.inOrder) {

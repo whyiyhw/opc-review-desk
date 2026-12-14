@@ -106,6 +106,15 @@ class PolicyTest {
     // A zero-width space inside a word, and Cyrillic letters inside Latin words.
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: guaran\u200bteed zero bu\u200bgs | Source: none"), ["R1"]);
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: 2\u0445 f\u0430ster | Source: none"), ["R1"]);
+    // Default-ignorable marks, and look-alikes from other scripts.
+    assert.deepEqual(await PolicyTest.ids("Uptime | Claim: guaran\u034Fteed uptime | Source: none"), ["R1"]);
+    assert.deepEqual(await PolicyTest.ids("Speed | Claim: pages load 2\uFE0Fx fa\u180Bster | Source: none"), ["R1"]);
+    assert.deepEqual(await PolicyTest.ids("Uptime | Claim: g\u057Daranteed uptime | Source: none"), ["R1"]);
+    assert.deepEqual(await PolicyTest.ids("Speed | Claim: pages load 2\u0445 | Source: none"), ["R1"]);
+    // Units, emoji and composed accents are plain text.
+    for (const claim of ["800\u00B5s cold start", "a 10k\u03A9 resistor", "\u{1F469}\u200D\u{1F4BB} for coders", "\u2764\uFE0F from users", "cafe\u0301 menu"]) {
+      assert.deepEqual(await PolicyTest.ids(`Update | Claim: ${claim} | Source: https://x.dev/a`), [], claim);
+    }
     // A whole word in another alphabet is plain text.
     assert.deepEqual(await PolicyTest.ids("Тёмная тема | Claim: one switch | Source: none"), []);
   }
