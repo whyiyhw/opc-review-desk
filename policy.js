@@ -15,7 +15,7 @@ export class ReleasePolicy {
   static CONTRACT = "opc-release-review/1";
 
   /** Changes whenever a rule changes, so a verdict names the rules it used. */
-  static VERSION = "2026-12-15.1";
+  static VERSION = "2026-12-15.2";
 
   /** A card the desk passes is at most this long. */
   static MAX_CARD = 110;
@@ -26,8 +26,11 @@ export class ReleasePolicy {
    */
   static MAX_INPUT = 140;
 
-  /** Numbers and comparisons that need a source. */
-  static MEASURED_CLAIM = /(\d+(\.\d+)?\s*(%|x\b|×))|\b(faster|slower|cheaper|better|best|fastest|cheapest|#1|number one|leading|top)\b/i;
+  /**
+   * Numbers and comparisons that need a source. "#1" sits outside the \b group: a word
+   * boundary before "#" needs a letter or digit there, so "the #1 editor" never matched.
+   */
+  static MEASURED_CLAIM = /(\d+(\.\d+)?\s*(%|x\b|×))|#1\b|\b(faster|slower|cheaper|better|best|fastest|cheapest|number one|leading|top)\b/i;
 
   /** Promises a release note should not make. */
   static PROMISE = /(\bguaranteed?\b|100\s*%|\bnever fails?\b|\balways works?\b|\brisk[- ]free\b|\bzero bugs?\b)/i;
@@ -39,6 +42,16 @@ export class ReleasePolicy {
 
   /** Seven or more digits in a row, allowing spaces, dots and dashes between them. */
   static PHONE = /\+?\d[\d\s.-]{6,}\d/;
+
+  /** A date such as 2026-12-20, which has eight digits but is not a phone number. */
+  static ISO_DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
+
+  /**
+   * Links, whose digits are not a phone number: any http(s) link, and a link without the
+   * scheme when it has a path, as LINK accepts for a source. Its last host label starts
+   * with a letter, so "555.010.9999/x" stays a phone number.
+   */
+  static LINKS = /https?:\/\/\S+|\b[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*\/\S*/gi;
 
   /**
    * Bring a card to the exact text that is reviewed and hashed. Callers hash the same
@@ -169,7 +182,8 @@ export class ReleasePolicy {
   /** R5: no email addresses or phone numbers on a public card. */
   static checkPersonalData(text) {
     const withoutLinks = text.replace(/https?:\/\/\S+/gi, "");
-    if (ReleasePolicy.EMAIL.test(withoutLinks) || ReleasePolicy.PHONE.test(withoutLinks)) {
+    const digitsLeft = text.replace(ReleasePolicy.LINKS, "").replace(ReleasePolicy.ISO_DATE, "");
+    if (ReleasePolicy.EMAIL.test(withoutLinks) || ReleasePolicy.PHONE.test(digitsLeft)) {
       return [ReleasePolicy.finding("R5", "card", "Remove the email address or phone number: release cards are public.")];
     }
     return [];

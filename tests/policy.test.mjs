@@ -45,6 +45,9 @@ class PolicyTest {
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: 40% less glare | Source: trust me"), ["R3"]);
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: pages load 2x faster | Source: fleet.whyiyhw.com/b1"), []);
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: the best theme | Source: https://example.com/bench"), []);
+    // "#1" after a space: a word boundary before "#" once kept it from ever matching.
+    assert.deepEqual(await PolicyTest.ids("Editor update | Claim: the #1 editor | Source: none"), ["R3"]);
+    assert.deepEqual(await PolicyTest.ids("Editor update | Claim: the #1 editor | Source: fleet.whyiyhw.com/b1"), []);
   }
 
   static async testPromisesAreR4() {
@@ -58,6 +61,11 @@ class PolicyTest {
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: call +1 555 010 9999 | Source: none"), ["R5"]);
     // Digits inside a link are not a phone number.
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: 2x faster | Source: https://x.dev/run/12345678"), []);
+    // A link without the scheme is a link too, as R3 accepts it for a source.
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: 2x faster | Source: x.dev/run/12345678"), []);
+    // A date is not a phone number, but a phone number dressed as a path still is.
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: lands 2026-12-20 | Source: none"), []);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: call 555.010.9999/x | Source: none"), ["R5"]);
   }
 
   static async testShoutingHeadlineIsR6() {
