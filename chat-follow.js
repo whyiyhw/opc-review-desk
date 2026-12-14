@@ -1,3 +1,5 @@
+// Adapted from the agentify-website skill's examples (chat-follow.js; Apache-2.0,
+// cognizant-ai-labs/agentic-web).
 /**
  * Keeps the newest chat message in view while the visitor reads the chat.
  *

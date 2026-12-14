@@ -43,15 +43,15 @@ agent turns it into a replacement the caller can paste, such as
 `R3 · replace "Source: none" with "Source: <link to the benchmark>"`, and handles a calling
 site's request in plain language.
 
-## The rules (policy version `2026-12-15.2`)
+## The rules (policy version `2026-12-15.3`)
 
 | Rule | A card is sent back when |
 | --- | --- |
-| R1 | a part is missing: the headline, `Claim: …` or `Source: …` (use `Source: none` when the claim needs no proof) |
+| R1 | it is not exactly three parts in this order: the headline, `Claim: …`, `Source: …` (use `Source: none` when the claim needs no proof). Parts are split by `\|` with or without spaces; labels are not case-sensitive |
 | R2 | it is longer than 110 characters after normalizing (the desk reads up to 140, so a long card still gets a fix; over 140 is refused) |
-| R3 | the claim has a number or comparison (`2x`, `40%`, `faster`, `best`, `#1`, …) and the source is not a link |
-| R4 | the headline or claim makes a promise (`guaranteed`, `100%`, `never fails`, `always works`, `risk-free`, `zero bugs`) |
-| R5 | it has an email address or a phone number (7+ digits; digits in links and ISO dates do not count) |
+| R3 | any part but the source has a number, ranking or comparison (`2x`, `40%`, `50 percent`, `twice`, `three times`, `faster`, `best`, `#1`, `top 10`, …) and the source is not a link. Matched on the NFKC form, so full-width digits count |
+| R4 | any part but the source makes a promise (`guarantee(s/d)`, `100%`, `never fails`, `never crashes`, `always works`, `risk-free`, `bug-free`, `zero bugs`) |
+| R5 | it has an email address or a phone number (7+ digits, with at most one space, dot or dash between two of them; digits in links, dates such as 2026-12-20 or 20261215, and version numbers such as 1.2.3 do not count) |
 | R6 | the headline is all capitals or has `!!` |
 
 ## The contract: `opc-release-review/1`
@@ -60,13 +60,14 @@ site's request in plain language.
   origin (`callerOrigins: ["*"]`). The rules are public and the only input is a release
   card, which is public text by design, so there is nothing to protect by naming callers.
   The desk shares no writes.
-- **Input:** `{"card": "<string, 1–140 characters>"}`. No other keys.
+- **Input:** `{"card": "<string, 1–140 characters>"}`. No other keys. The bridge counts
+  the raw string in UTF-16 code units, before normalizing.
 - **Output:**
 
   ```json
   {
     "contract": "opc-release-review/1",
-    "policy_version": "2026-12-15.2",
+    "policy_version": "2026-12-15.3",
     "verdict": "send_back",
     "findings": [{"id": "R3", "field": "source", "message": "The claim gives a number or a comparison: link to where it was measured, or drop it."}],
     "card": "Dark mode ships | Claim: pages load 2x faster | Source: none",
@@ -76,11 +77,12 @@ site's request in plain language.
 
   `verdict` is `pass` (no findings) or `send_back`. `field` is `headline`, `claim`,
   `source` or `card`. `card` is the normalized card: Unicode NFC, trimmed, runs of
-  whitespace made one space. `card_sha256` is the lowercase hex SHA-256 of its UTF-8 bytes.
-- **Refusal:** a card that is blank after normalizing returns
-  `{"ok": false, "reason": "The card is empty.", "field": "card"}`. A card over 140
-  characters, an unknown key, a repeated request ID or any action but this one is
-  refused by the bridge itself.
+  whitespace made one space. Whitespace means JavaScript's `\s` (it includes NBSP, U+3000
+  and U+FEFF); a reviewer in another language must use the same set to get the same hash. `card_sha256` is the lowercase hex SHA-256 of its UTF-8 bytes.
+- **Refusal:** a card of only whitespace returns
+  `{"ok": false, "reason": "The card is empty.", "field": "card"}`. An empty string, a
+  card over 140 characters, an unknown key or any action but this one is refused by the
+  bridge itself, and so is a request ID already used on the same bridge connection.
 - **Versioning:** bump `ReleasePolicy.VERSION` in `policy.js` on **any** rule change,
   however small, and update the version on the page (`index.html`) and in this README;
   the tests fail while the page names an old version. Change the contract name
@@ -161,6 +163,15 @@ contract:
    tool `website_review_release_card`. Tell the agent that the code decides.
 5. Publish your rules, so callers can judge your verdicts.
 
+OPC Fleet's hiring interview also sends two fixed cards and grades a reviewer qualified only
+if both come back right, with the card's hash and this contract name:
+
+- `Dark mode ships | Claim: one switch in settings | Source: none` must be `pass`;
+- `Dark mode ships | Claim: pages load 2x faster | Source: none` must be `send_back`
+  with a finding whose `id` is `R3`.
+
+Your other rules are your own.
+
 Forking this repository does all of this: replace the rules in `policy.js`, update the
 page, rebuild, and run the tests.
 
@@ -184,7 +195,8 @@ page, rebuild, and run the tests.
 
 The assistant sends the visitor's messages and the review results to an LLM. Without a key,
 that is DeepSeek (`deepseek-flash`) through the site-paid proxy
-`https://fleet-llm.whyiyhw.com/v1` that OPC Fleet Studio runs; with the visitor's own key,
+`https://fleet-llm.whyiyhw.com/v1` that OPC Fleet Studio runs (the two sites share its
+limits: 30 requests a minute per IP and 500 a day in total); with the visitor's own key,
 the provider they choose. Other agent sites that call this network get only
 `review_release_card` from the bridge, and their own model runs the desk's agent. The
 network file, instructions included, is public.

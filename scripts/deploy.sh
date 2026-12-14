@@ -17,11 +17,13 @@ skill="${AGENTIFY_SKILL_DIR:-/tmp/agentic-web-ref/skills/agentify-website}"
 if [ -f "$skill/scripts/build_network.mjs" ]; then
   node "$skill/scripts/build_network.mjs" "$root/review_desk.hocon" --manifest "$root/agent-manifest.json" --check >/dev/null \
     || { echo "build --check failed; not deploying" >&2; exit 1; }
+else
+  echo "warning: agentify-website skill not found at $skill; the network file was not checked against the HOCON" >&2
 fi
 mkdir -p "$work/public"
 rsync -a --exclude '.git*' --exclude '.DS_Store' --exclude '.wrangler' --exclude 'node_modules' \
   --exclude '.assetsignore' --exclude 'wrangler.*' --exclude 'scripts/' --exclude 'tests/' \
-  --exclude 'README.md' "$root/" "$work/public/"
+  --exclude '/README.md' "$root/" "$work/public/"
 cat > "$work/wrangler.jsonc" <<'JSON'
 {
   "name": "opc-review-desk",

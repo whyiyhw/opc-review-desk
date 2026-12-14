@@ -68,6 +68,40 @@ class PolicyTest {
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: call 555.010.9999/x | Source: none"), ["R5"]);
   }
 
+  static async testEveryPartIsRead() {
+    // Text outside the claim, or a second claim, cannot slip a number or a promise past the rules.
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: one switch | Source: none | Guaranteed 10x faster, #1"), ["R1", "R3", "R4"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: one switch | Claim: 2x faster | Source: none"), ["R1", "R3"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships 2x faster | Claim: one switch | Source: none"), ["R3"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Source: none | Claim: one switch"), ["R1"]);
+  }
+
+  static async testLooseSeparatorsAndLabels() {
+    for (const card of ["Dark mode ships|Claim: one switch|Source: none", "Dark mode ships | CLAIM : one switch | Source: none", "Dark mode ships ｜ Claim: one switch ｜ Source: none"]) {
+      assert.deepEqual(await PolicyTest.ids(card), [], card);
+    }
+  }
+
+  static async testMoreMeasuredClaims() {
+    for (const claim of ["50 percent less memory", "40 pct smaller", "three times as fast", "twice as fast", "halves load time", "50％ less", "the #１ editor", "top 10 editor", "No. 1 editor"]) {
+      assert.deepEqual(await PolicyTest.ids(`Editor update | Claim: ${claim} | Source: none`), ["R3"], claim);
+    }
+    // Everyday senses of these words are not claims.
+    for (const claim of ["results from the top bar", "leading spaces are trimmed", "works better with screen readers"]) {
+      assert.deepEqual(await PolicyTest.ids(`Editor update | Claim: ${claim} | Source: none`), [], claim);
+    }
+  }
+
+  static async testMorePromisesAndNumbers() {
+    assert.deepEqual(await PolicyTest.ids("Uptime update | Claim: guarantees uptime | Source: none"), ["R4"]);
+    assert.deepEqual(await PolicyTest.ids("Build update | Claim: bug-free builds | Source: none"), ["R4"]);
+    assert.deepEqual(await PolicyTest.ids("Growth update | Claim: 2100% more users | Source: https://x.dev/a"), []);
+    for (const card of ["Release 2026.12.15 | Claim: one switch | Source: none", "Release 20261215 | Claim: one switch | Source: none", "Version update | Claim: ver 12.34.56.78 | Source: none"]) {
+      assert.deepEqual(await PolicyTest.ids(card), [], card);
+    }
+    assert.deepEqual(await PolicyTest.ids("Call update | Claim: call 5550100 | Source: none"), ["R5"]);
+  }
+
   static async testShoutingHeadlineIsR6() {
     assert.deepEqual(await PolicyTest.ids("DARK MODE SHIPS | Claim: one switch | Source: none"), ["R6"]);
     assert.deepEqual(await PolicyTest.ids("Dark mode ships!! | Claim: one switch | Source: none"), ["R6"]);
@@ -100,5 +134,9 @@ test("a number or comparison needs a link (R3)", PolicyTest.testMeasuredClaimNee
 test("promises are R4", PolicyTest.testPromisesAreR4);
 test("personal data is R5", PolicyTest.testPersonalDataIsR5);
 test("a shouting headline is R6", PolicyTest.testShoutingHeadlineIsR6);
+test("every part of the card is read, and the order is checked", PolicyTest.testEveryPartIsRead);
+test("separators and labels may be written loosely", PolicyTest.testLooseSeparatorsAndLabels);
+test("more ways of writing a number or a ranking are R3", PolicyTest.testMoreMeasuredClaims);
+test("more promises are R4; dates and versions are not phone numbers", PolicyTest.testMorePromisesAndNumbers);
 test("the same card gets the same verdict and hash", PolicyTest.testSameCardSameAnswer);
 test("the hash is SHA-256 of the normalized card", PolicyTest.testHashMatchesWebCrypto);

@@ -1,6 +1,8 @@
 // Mounts the assistant inside the existing page. Load it with:
 //   <script type="module" src="site.js"></script>
 // The page needs the mount markup from assistant-section.html.
+// Adapted from the agentify-website skill's templates/site.js (Apache-2.0,
+// cognizant-ai-labs/agentic-web).
 // The desk has no irreversible action, so reviewDetails() needs no page object and this
 // file imports none. Its one action, review_release_card, is a read and runs with no dialog.
 import { ChatFollow } from "./chat-follow.js";
@@ -9,8 +11,8 @@ import { ChatFollow } from "./chat-follow.js";
  * Boots the browser runtime in the page's assistant section.
  *
  * It points the runtime at this folder, so the manifest, network and actions load from
- * the same place as the page. Before each irreversible action, it shows its own
- * confirmation dialog, written for the visitor.
+ * the same place as the page. The desk has no irreversible action, so it opens no dialog
+ * of its own.
  */
 export class AssistantMount {
   /**
