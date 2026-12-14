@@ -43,11 +43,11 @@ agent turns it into a replacement the caller can paste, such as
 `R3 · replace "Source: none" with "Source: <link to the benchmark>"`, and handles a calling
 site's request in plain language.
 
-## The rules (policy version `2026-12-15.3`)
+## The rules (policy version `2026-12-15.4`)
 
 | Rule | A card is sent back when |
 | --- | --- |
-| R1 | it is not exactly three parts in this order: the headline, `Claim: …`, `Source: …` (use `Source: none` when the claim needs no proof). Parts are split by `\|` with or without spaces; labels are not case-sensitive |
+| R1 | it is not exactly three parts in this order: the headline, `Claim: …`, `Source: …` (use `Source: none` when the claim needs no proof). Parts are split by `\|` with or without spaces; labels are not case-sensitive. The card is plain text: no invisible characters (zero-width, bidi or other format and control characters) and no word that mixes Latin with Cyrillic or Greek letters |
 | R2 | it is longer than 110 characters after normalizing (the desk reads up to 140, so a long card still gets a fix; over 140 is refused) |
 | R3 | any part but the source has a number, ranking or comparison (`2x`, `40%`, `50 percent`, `twice`, `three times`, `faster`, `best`, `#1`, `top 10`, …) and the source is not a link. Matched on the NFKC form, so full-width digits count |
 | R4 | any part but the source makes a promise (`guarantee(s/d)`, `100%`, `never fails`, `never crashes`, `always works`, `risk-free`, `bug-free`, `zero bugs`) |
@@ -67,7 +67,7 @@ site's request in plain language.
   ```json
   {
     "contract": "opc-release-review/1",
-    "policy_version": "2026-12-15.3",
+    "policy_version": "2026-12-15.4",
     "verdict": "send_back",
     "findings": [{"id": "R3", "field": "source", "message": "The claim gives a number or a comparison: link to where it was measured, or drop it."}],
     "card": "Dark mode ships | Claim: pages load 2x faster | Source: none",

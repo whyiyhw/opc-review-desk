@@ -102,6 +102,14 @@ class PolicyTest {
     assert.deepEqual(await PolicyTest.ids("Call update | Claim: call 5550100 | Source: none"), ["R5"]);
   }
 
+  static async testLookAlikeTextIsR1() {
+    // A zero-width space inside a word, and Cyrillic letters inside Latin words.
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: guaran\u200bteed zero bu\u200bgs | Source: none"), ["R1"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: 2\u0445 f\u0430ster | Source: none"), ["R1"]);
+    // A whole word in another alphabet is plain text.
+    assert.deepEqual(await PolicyTest.ids("Тёмная тема | Claim: one switch | Source: none"), []);
+  }
+
   static async testShoutingHeadlineIsR6() {
     assert.deepEqual(await PolicyTest.ids("DARK MODE SHIPS | Claim: one switch | Source: none"), ["R6"]);
     assert.deepEqual(await PolicyTest.ids("Dark mode ships!! | Claim: one switch | Source: none"), ["R6"]);
@@ -134,6 +142,7 @@ test("a number or comparison needs a link (R3)", PolicyTest.testMeasuredClaimNee
 test("promises are R4", PolicyTest.testPromisesAreR4);
 test("personal data is R5", PolicyTest.testPersonalDataIsR5);
 test("a shouting headline is R6", PolicyTest.testShoutingHeadlineIsR6);
+test("invisible characters and mixed alphabets inside a word are R1", PolicyTest.testLookAlikeTextIsR1);
 test("every part of the card is read, and the order is checked", PolicyTest.testEveryPartIsRead);
 test("separators and labels may be written loosely", PolicyTest.testLooseSeparatorsAndLabels);
 test("more ways of writing a number or a ranking are R3", PolicyTest.testMoreMeasuredClaims);

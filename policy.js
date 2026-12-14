@@ -15,7 +15,7 @@ export class ReleasePolicy {
   static CONTRACT = "opc-release-review/1";
 
   /** Changes whenever a rule changes, so a verdict names the rules it used. */
-  static VERSION = "2026-12-15.3";
+  static VERSION = "2026-12-15.4";
 
   /** A card the desk passes is at most this long. */
   static MAX_CARD = 110;
@@ -59,6 +59,19 @@ export class ReleasePolicy {
    * digits, so 555.010.9999 is still a phone number.
    */
   static NOT_PHONE = /\b(19|20)\d{2}([-.])\d{2}\2\d{2}\b|\b(19|20)\d{6}\b|\bv?\d{1,3}(\.\d{1,3}){2,}\b/gi;
+
+  /**
+   * Characters a reader cannot see: format characters such as zero-width spaces and joiners,
+   * bidi controls, other controls, private-use and unassigned code points. Hidden inside a
+   * word ("guaran<ZWSP>teed") they would slip the word past the rules.
+   */
+  static INVISIBLE = /[\p{Cf}\p{Cc}\p{Co}\p{Cn}]/u;
+
+  /**
+   * A word that mixes Latin letters with Cyrillic or Greek ones, such as "2х fаster" with
+   * Cyrillic х and а: it reads as English but no English rule matches it.
+   */
+  static MIXED_SCRIPT = /(?=[\p{L}\p{M}]*\p{Script=Latin})(?=[\p{L}\p{M}]*[\p{Script=Cyrillic}\p{Script=Greek}])[\p{L}\p{M}]+/u;
 
   /** The separator between parts: a pipe, ASCII or full-width, with any spaces around it. */
   static SEPARATOR = /\s*[|｜]\s*/;
@@ -104,6 +117,7 @@ export class ReleasePolicy {
       hasClaim: claimIndex >= 0,
       hasSource: sourceIndex >= 0,
       inOrder: parts.length === 3 && Boolean(headline) && claimIndex === 1 && sourceIndex === 2,
+      raw: card,
       extra: extra.join(" "),
     };
   }
@@ -167,6 +181,9 @@ export class ReleasePolicy {
     }
     if (!parsed.hasSource || !parsed.source) {
       findings.push(ReleasePolicy.finding("R1", "source", "Add \"Source: <link>\", or \"Source: none\" when the claim needs no proof."));
+    }
+    if (ReleasePolicy.INVISIBLE.test(parsed.raw) || ReleasePolicy.MIXED_SCRIPT.test(parsed.raw.normalize("NFKC"))) {
+      findings.push(ReleasePolicy.finding("R1", "card", "Use plain text: remove invisible characters and letters from another alphabet inside a word."));
     }
     if (!findings.length && !parsed.inOrder) {
       findings.push(ReleasePolicy.finding("R1", "card", "Write exactly three parts, in this order: headline | Claim: ... | Source: ...; remove any other part."));

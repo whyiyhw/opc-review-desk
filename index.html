@@ -73,9 +73,9 @@
 
       <section id="rules" aria-labelledby="rules-heading">
         <h2 id="rules-heading">The six rules</h2>
-        <p class="section-lead">A card passes when it breaks none of them. Rules version <strong data-policy-version>2026-12-15.3</strong>.</p>
+        <p class="section-lead">A card passes when it breaks none of them. Rules version <strong data-policy-version>2026-12-15.4</strong>.</p>
         <ol class="rules">
-          <li><span class="rule-id">R1</span><h3>Three parts</h3><p>Exactly a headline, then <code>Claim: …</code>, then <code>Source: …</code>, split by "|". Write <code>Source: none</code> when the claim needs no proof.</p></li>
+          <li><span class="rule-id">R1</span><h3>Three parts</h3><p>Exactly a headline, then <code>Claim: …</code>, then <code>Source: …</code>, split by "|". Write <code>Source: none</code> when the claim needs no proof. Plain text only: no invisible characters, no look-alike letters from another alphabet inside a word.</p></li>
           <li><span class="rule-id">R2</span><h3>110 characters at most</h3><p>Counted after extra spaces are removed. The desk reads up to 140, so a long card still gets a fix. Longer than 140 is refused.</p></li>
           <li><span class="rule-id">R3</span><h3>Numbers need a link</h3><p>A number, ranking or comparison anywhere in the headline or claim, such as "2x", "40%", "twice", "faster", "best" or "#1", needs a source link, with or without https://.</p></li>
           <li><span class="rule-id">R4</span><h3>No promises</h3><p>No "guaranteed", "100%", "never fails", "always works", "risk-free", "bug-free" or "zero bugs" in the headline or claim.</p></li>
@@ -119,7 +119,7 @@
           <dt>Action</dt>
           <dd><code>review_release_card</code> · read · shared with every origin (<code>"*"</code>)</dd>
           <dt>Contract</dt>
-          <dd><code data-contract>opc-release-review/1</code> · rules version <code data-policy-version>2026-12-15.3</code></dd>
+          <dd><code data-contract>opc-release-review/1</code> · rules version <code data-policy-version>2026-12-15.4</code></dd>
         </dl>
 
         <div class="code-grid">
@@ -132,7 +132,7 @@
             <h3>Output</h3>
             <pre><code>{
   "contract": "opc-release-review/1",
-  "policy_version": "<span data-policy-version>2026-12-15.3</span>",
+  "policy_version": "<span data-policy-version>2026-12-15.4</span>",
   "verdict": "send_back",
   "findings": [{"id": "R3", "field": "source",
     "message": "The claim gives a number or a comparison: link to where it was measured, or drop it."}],
