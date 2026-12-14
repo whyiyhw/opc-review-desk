@@ -1,0 +1,96 @@
+// Rules R1–R6 of the Review Desk: each passes a good card and flags a bad one, and the
+// same card always gets the same verdict and hash.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ReleasePolicy } from "../policy.js";
+
+class PolicyTest {
+  static GOOD = "Dark mode ships | Claim: one switch in settings | Source: none";
+
+  static async ids(card) {
+    const result = await ReleasePolicy.review(card);
+    return result.findings.map((finding) => finding.id);
+  }
+
+  static async testGoodCardPasses() {
+    const result = await ReleasePolicy.review(PolicyTest.GOOD);
+    assert.equal(result.verdict, "pass");
+    assert.deepEqual(result.findings, []);
+    assert.equal(result.contract, "opc-release-review/1");
+    assert.equal(result.policy_version, ReleasePolicy.VERSION);
+    assert.match(result.card_sha256, /^[0-9a-f]{64}$/);
+  }
+
+  static async testMissingPartsAreR1() {
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships"), ["R1", "R1"]);
+    // "faster" is a comparison without a link, so the card also gets R3.
+    assert.deepEqual(await PolicyTest.ids("Claim: faster | Source: none"), ["R1", "R3"]);
+    assert.deepEqual(await PolicyTest.ids("Claim: one switch | Source: none"), ["R1"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: one switch | Source:"), ["R1"]);
+  }
+
+  static async testLongCardIsR2() {
+    const card = `Dark mode ships | Claim: ${"one switch in settings ".repeat(4).trim()} | Source: none`;
+    assert.ok(card.length > ReleasePolicy.MAX_CARD && card.length <= ReleasePolicy.MAX_INPUT);
+    assert.deepEqual(await PolicyTest.ids(card), ["R2"]);
+  }
+
+  static async testTooLongCardIsRefused() {
+    await assert.rejects(ReleasePolicy.review("x".repeat(ReleasePolicy.MAX_INPUT + 1)), RangeError);
+    await assert.rejects(ReleasePolicy.review("   "), RangeError);
+  }
+
+  static async testMeasuredClaimNeedsLinkR3() {
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: pages load 2x faster | Source: none"), ["R3"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: 40% less glare | Source: trust me"), ["R3"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: pages load 2x faster | Source: fleet.whyiyhw.com/b1"), []);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: the best theme | Source: https://example.com/bench"), []);
+  }
+
+  static async testPromisesAreR4() {
+    assert.deepEqual(await PolicyTest.ids("Guaranteed uptime | Claim: one switch | Source: none"), ["R4"]);
+    // "100%" is a number too, so a card without a link also gets R3.
+    assert.deepEqual((await PolicyTest.ids("Dark mode ships | Claim: 100% accessible | Source: none")).sort(), ["R3", "R4"]);
+  }
+
+  static async testPersonalDataIsR5() {
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: ask me@example.com | Source: none"), ["R5"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: call +1 555 010 9999 | Source: none"), ["R5"]);
+    // Digits inside a link are not a phone number.
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: 2x faster | Source: https://x.dev/run/12345678"), []);
+  }
+
+  static async testShoutingHeadlineIsR6() {
+    assert.deepEqual(await PolicyTest.ids("DARK MODE SHIPS | Claim: one switch | Source: none"), ["R6"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships!! | Claim: one switch | Source: none"), ["R6"]);
+  }
+
+  static async testSameCardSameAnswer() {
+    const first = await ReleasePolicy.review(PolicyTest.GOOD);
+    const spaced = await ReleasePolicy.review(`  ${PolicyTest.GOOD.replace(/ \| /g, "  |  ").replace("  |  ", " | ").replace("  |  ", " | ")}  `);
+    const again = await ReleasePolicy.review(PolicyTest.GOOD);
+    assert.equal(again.card_sha256, first.card_sha256);
+    assert.equal(again.verdict, first.verdict);
+    // Extra spaces at the ends are trimmed before hashing.
+    assert.equal(spaced.card_sha256, first.card_sha256);
+  }
+
+  static async testHashMatchesWebCrypto() {
+    const result = await ReleasePolicy.review(PolicyTest.GOOD);
+    const bytes = new TextEncoder().encode(ReleasePolicy.normalize(PolicyTest.GOOD));
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    assert.equal(result.card_sha256, hex);
+  }
+}
+
+test("a good card passes", PolicyTest.testGoodCardPasses);
+test("missing parts are R1", PolicyTest.testMissingPartsAreR1);
+test("a card over 110 characters is R2", PolicyTest.testLongCardIsR2);
+test("an empty card or one over 140 characters is refused", PolicyTest.testTooLongCardIsRefused);
+test("a number or comparison needs a link (R3)", PolicyTest.testMeasuredClaimNeedsLinkR3);
+test("promises are R4", PolicyTest.testPromisesAreR4);
+test("personal data is R5", PolicyTest.testPersonalDataIsR5);
+test("a shouting headline is R6", PolicyTest.testShoutingHeadlineIsR6);
+test("the same card gets the same verdict and hash", PolicyTest.testSameCardSameAnswer);
+test("the hash is SHA-256 of the normalized card", PolicyTest.testHashMatchesWebCrypto);
