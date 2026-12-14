@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "review_desk",
+      "front_man": "release_reviewer",
+      "aliases": [
+        "review_desk",
+        "release_reviewer"
+      ],
+      "url": "review_desk"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

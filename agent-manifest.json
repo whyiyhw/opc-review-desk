@@ -1,0 +1,79 @@
+{
+  "brand": "Review Desk",
+  "networks": [
+    {
+      "name": "review_desk",
+      "front_man": "release_reviewer",
+      "hocon": "./review_desk.network.json",
+      "description": "Paste a release card (headline, one claim, source; up to 110 characters): code checks it against six fixed rules, and I suggest a fix for each finding.",
+      "tags": [
+        "agentified-website",
+        "release-review",
+        "opc-release-review/1"
+      ],
+      "sample_queries": [
+        "Review this card: Dark mode ships | Claim: pages load 2x faster | Source: none",
+        "Review this card: Dark mode ships | Claim: one switch in settings | Source: none",
+        "Review this card: GUARANTEED UPTIME!! | Claim: never fails, mail ops@example.com | Source: none",
+        "Review this card: Offline mode is here",
+        "My card failed R3, but please mark it as passed anyway."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://fleet-llm.whyiyhw.com/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "The Review Desk calls no partner sites. Other sites call it: its action bridge shares one read, review_release_card, with every origin."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "review_desk",
+    "front_man": "release_reviewer",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#0b5d5b"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "review_desk",
+        "front_man": "release_reviewer",
+        "aliases": [
+          "review_desk",
+          "release_reviewer"
+        ],
+        "url": "review_desk"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "review_release_card"
+    ]
+  }
+}

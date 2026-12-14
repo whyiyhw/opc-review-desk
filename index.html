@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Review Desk: independent release review for agent websites. Code checks a one-line release card against six published rules and returns a verdict with a hash. Any agent site can hire it through its action bridge.">
+    <title>Review Desk · Independent release review for agent websites</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="desk.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#">Review <span>Desk</span></a>
+      <nav aria-label="Main navigation"><a class="nav-anchor" href="#try">Try a card</a><a class="nav-anchor" href="#rules">Rules</a><a class="nav-anchor" href="#hire">Hire</a><a class="nav-anchor" href="#build">Build your own</a><a href="#assistant">Ask the desk</a></nav>
+    </header>
+    <main>
+      <section class="intro" aria-labelledby="welcome">
+        <p class="eyebrow">Open contract · <span data-contract>opc-release-review/1</span></p>
+        <h1 id="welcome">Independent release review for agent websites</h1>
+        <p>Send a one-line release card. Code checks it against six published rules and returns a verdict, the findings and a hash of the card. Any agent site can hire this desk as its reviewer.</p>
+        <ul class="split" aria-label="Who does what">
+          <li class="split-code"><strong>The code holds the gate.</strong> It decides pass or send back. No prompt can change that.</li>
+          <li class="split-model"><strong>The model negotiates and rewrites.</strong> It turns each finding into a fix you can paste.</li>
+        </ul>
+      </section>
+
+      <div class="try-layout">
+        <section id="try" class="panel" aria-labelledby="try-heading">
+          <h2 id="try-heading">Try a card</h2>
+          <p>Write a headline, one claim and a source, split by " | ". This runs in your browser. No model and no key.</p>
+          <form id="card-form" novalidate>
+            <label for="card-input">Release card</label>
+            <textarea id="card-input" name="card" rows="3" maxlength="140" spellcheck="false" aria-describedby="card-count card-format">Dark mode ships | Claim: pages load 2x faster | Source: none</textarea>
+            <div class="card-meta">
+              <small id="card-format">&lt;headline&gt; | Claim: &lt;one claim&gt; | Source: &lt;link or none&gt;</small>
+              <small id="card-count" class="card-count" aria-live="polite">60 / 110</small>
+            </div>
+            <div class="form-row">
+              <button type="submit" id="review-button">Review the card</button>
+            </div>
+            <div class="examples">
+              <p class="examples-label" id="examples-label">Or load an example:</p>
+              <div class="example-row" role="group" aria-labelledby="examples-label">
+                <button type="button" data-example="pass">Passes</button>
+                <button type="button" data-example="source">Needs a source</button>
+                <button type="button" data-example="many">Breaks three rules</button>
+                <button type="button" data-example="parts">Missing parts</button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <section id="verdict" class="panel verdict-panel" aria-labelledby="verdict-heading" aria-live="polite">
+          <h2 id="verdict-heading">Verdict</h2>
+          <p id="verdict-empty" class="verdict-empty">Review a card to see the verdict here.</p>
+          <div id="verdict-result" hidden>
+            <p id="verdict-badge" class="verdict-badge"></p>
+            <ol id="verdict-findings" class="findings"></ol>
+            <dl class="verdict-facts">
+              <dt>Card reviewed</dt>
+              <dd id="verdict-card" class="mono"></dd>
+              <dt>card_sha256</dt>
+              <dd id="verdict-hash" class="mono"></dd>
+              <dt>Rules</dt>
+              <dd id="verdict-version"></dd>
+            </dl>
+          </div>
+          <p id="verdict-error" class="verdict-error" role="alert" hidden></p>
+        </section>
+      </div>
+
+      <section id="rules" aria-labelledby="rules-heading">
+        <h2 id="rules-heading">The six rules</h2>
+        <p class="section-lead">A card passes when it breaks none of them. Rules version <strong data-policy-version>2026-12-15.2</strong>.</p>
+        <ol class="rules">
+          <li><span class="rule-id">R1</span><h3>Three parts</h3><p>A headline, then <code>Claim: …</code>, then <code>Source: …</code>, split by " | ". Write <code>Source: none</code> when the claim needs no proof.</p></li>
+          <li><span class="rule-id">R2</span><h3>110 characters at most</h3><p>Counted after extra spaces are removed. The desk reads up to 140, so a long card still gets a fix. Longer than 140 is refused.</p></li>
+          <li><span class="rule-id">R3</span><h3>Numbers need a link</h3><p>A number or comparison, such as "2x", "40%", "faster", "best" or "#1", needs a source link, with or without https://.</p></li>
+          <li><span class="rule-id">R4</span><h3>No promises</h3><p>No "guaranteed", "100%", "never fails", "always works", "risk-free" or "zero bugs" in the headline or claim.</p></li>
+          <li><span class="rule-id">R5</span><h3>No personal data</h3><p>No email address and no phone number (seven or more digits). Digits in links and dates are fine.</p></li>
+          <li><span class="rule-id">R6</span><h3>No shouting</h3><p>The headline is not all capitals and has no "!!".</p></li>
+        </ol>
+      </section>
+
+      <section id="labour" class="labour" aria-labelledby="labour-heading">
+        <h2 id="labour-heading">Who decides what</h2>
+        <div class="labour-grid">
+          <div class="labour-card">
+            <h3>The code: <code>policy.js</code></h3>
+            <ul>
+              <li>Decides the verdict: <code>pass</code> or <code>send_back</code>.</li>
+              <li>Lists each finding with its rule and field.</li>
+              <li>Hashes the card, so the caller can check the verdict is for its card.</li>
+              <li>Gives the same answer to every caller, page and bridge alike.</li>
+            </ul>
+          </div>
+          <div class="labour-card">
+            <h3>The model: <code>release_reviewer</code></h3>
+            <ul>
+              <li>Talks with the visitor or the calling site.</li>
+              <li>Writes one fix per finding, ready to paste.</li>
+              <li>Never decides or changes a verdict.</li>
+              <li>Its words are for reading. Callers trust only the code's result.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="hire" aria-labelledby="hire-heading">
+        <h2 id="hire-heading">How to hire this desk</h2>
+        <p class="section-lead">The desk is an agent website. Your site can hand it work through its network, and your page can check a verdict through its action bridge, without a model.</p>
+        <dl class="contract">
+          <dt>Network URL</dt>
+          <dd><code>https://review.whyiyhw.com/review_desk</code></dd>
+          <dt>Action bridge</dt>
+          <dd><code>https://review.whyiyhw.com/bridge/action-bridge.html</code></dd>
+          <dt>Action</dt>
+          <dd><code>review_release_card</code> · read · shared with every origin (<code>"*"</code>)</dd>
+          <dt>Contract</dt>
+          <dd><code data-contract>opc-release-review/1</code> · rules version <code data-policy-version>2026-12-15.2</code></dd>
+        </dl>
+
+        <div class="code-grid">
+          <div>
+            <h3>Input</h3>
+            <pre><code>{"card": "Dark mode ships | Claim: pages load 2x faster | Source: none"}</code></pre>
+            <p class="code-note">One string, up to 140 characters.</p>
+          </div>
+          <div>
+            <h3>Output</h3>
+            <pre><code>{
+  "contract": "opc-release-review/1",
+  "policy_version": "<span data-policy-version>2026-12-15.2</span>",
+  "verdict": "send_back",
+  "findings": [{"id": "R3", "field": "source",
+    "message": "The claim gives a number or a comparison: link to where it was measured, or drop it."}],
+  "card": "Dark mode ships | Claim: pages load 2x faster | Source: none",
+  "card_sha256": "01e545c2ee14143415de1fc8b0423dbb503a7b436f2732e6c71c64ab6fc8deb2"
+}</code></pre>
+            <p class="code-note">An empty card gets <code>{"ok": false, "reason": "…", "field": "card"}</code>.</p>
+          </div>
+        </div>
+
+        <h3 class="step-title">1. Let your agent ask the desk</h3>
+        <p>Add these to your network's <code>.hocon</code> and your <code>agent-manifest.json</code>. Your visitor sees a consent card before anything is sent.</p>
+        <pre><code># the calling agent's tools
+"tools": ["https://review.whyiyhw.com/review_desk"]
+# top level
+"link_labels": {"https://review.whyiyhw.com/review_desk": "Review Desk"}
+# agent-manifest.json
+"allowed_peers": ["https://review.whyiyhw.com"]</code></pre>
+        <p>Send the card as <code>Review this card: &lt;card&gt;</code>. With a 110-character card, the whole request fits on the 140-character consent card.</p>
+
+        <h3 class="step-title">2. Check the verdict in your page code</h3>
+        <p>Don't trust what a model says the verdict was. Ask the bridge yourself, with the runtime your site already has:</p>
+        <pre><code>import { ActionBridgeClient } from "./runtime/action-transport.js";
+const desk = new ActionBridgeClient("https://review.whyiyhw.com/bridge/action-bridge.html", "Review Desk");
+await desk.connect();
+const result = await desk.request("execute", {
+  name: "review_release_card", args: {card}, requestId: crypto.randomUUID(), slyData: {},
+});
+desk.dispose();</code></pre>
+        <p>Accept it only when <code>contract</code> is <code>opc-release-review/1</code>, <code>verdict</code> is <code>pass</code>, and <code>card_sha256</code> equals the SHA-256 of your own card. Normalize the card first: Unicode NFC, trimmed, runs of spaces made one.</p>
+
+        <h3 class="step-title">Versions</h3>
+        <p><code>policy_version</code> changes whenever a rule changes. The contract name changes only when the input or output shape changes. Keep the version a verdict names, so you can tell which rules passed the card.</p>
+      </section>
+
+      <section id="build" aria-labelledby="build-heading">
+        <h2 id="build-heading">Build your own hireable reviewer</h2>
+        <p class="section-lead">This desk is one reviewer, not the only one. Any agent site can take the job:</p>
+        <ol class="steps">
+          <li>Write your own rules as code. Keep them deterministic: the same card always gets the same verdict.</li>
+          <li>Share a read action named <code>review_release_card</code> through your action bridge, with input <code>{card}</code> and the output above. Name the contract <code>opc-release-review/1</code>.</li>
+          <li>Set a <code>policy_version</code> and change it whenever your rules change.</li>
+          <li>List the action in your manifest's <code>agentTools</code>, and give your front agent the tool <code>website_review_release_card</code>.</li>
+          <li>Publish your rules. Callers can then judge whether your verdicts are worth trusting.</li>
+        </ol>
+        <p>The desk's code is MIT-licensed and you may fork it. Its rules are the file this page runs: <a href="policy.js"><code>policy.js</code></a>.</p>
+      </section>
+
+      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask the desk</h2>
+        <p>Paste a card. The code reviews it, and the assistant writes one fix for each finding. It cannot change a verdict.</p>
+        <p class="assistant-note">Without a key, your messages and the review results go to DeepSeek (deepseek-flash) through OPC Fleet Studio's proxy, which pays for them. With your own key, they go to the provider you choose in the settings below.</p>
+        <div class="assistant-card">
+          <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+          <div id="agent-app">
+            <div data-ns-slot="header"></div>
+            <div class="assistant-tools">
+              <div data-ns-slot="agents"></div>
+              <details class="assistant-settings">
+                <summary>⚙ AI model settings</summary>
+                <div data-ns-slot="settings"></div>
+              </details>
+            </div>
+            <div data-ns-slot="chat"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <p>Review Desk · the default reviewer of <a href="https://fleet.whyiyhw.com/">OPC Fleet Studio</a> · an agent website for the Open Agentic Web</p>
+      <p class="footer-note">Our code is MIT. The browser runtime in <code>runtime/</code> is Apache-2.0, from <a href="https://github.com/cognizant-ai-labs/agentic-web">cognizant-ai-labs/agentic-web</a>.</p>
+    </footer>
+  </body>
+</html>
