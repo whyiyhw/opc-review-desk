@@ -196,7 +196,7 @@ page, rebuild, and run the tests.
 The assistant sends the visitor's messages and the review results to an LLM. Without a key,
 that is DeepSeek (`deepseek-flash`) through the site-paid proxy
 `https://fleet-llm.whyiyhw.com/v1` that OPC Fleet Studio runs (the two sites share its
-limits: 30 requests a minute per IP and 500 a day in total); with the visitor's own key,
+limits: 60 requests a minute per IP and 500 a day in total); with the visitor's own key,
 the provider they choose. Other agent sites that call this network get only
 `review_release_card` from the bridge, and their own model runs the desk's agent. The
 network file, instructions included, is public.
