@@ -105,18 +105,55 @@ class PolicyTest {
   static async testLookAlikeTextIsR1() {
     // A zero-width space inside a word, and Cyrillic letters inside Latin words.
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: guaran\u200bteed zero bu\u200bgs | Source: none"), ["R1"]);
-    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: 2\u0445 f\u0430ster | Source: none"), ["R1"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: 2\u0445 f\u0430ster | Source: none"), ["R1", "R3"]);
     // Default-ignorable marks, and look-alikes from other scripts.
     assert.deepEqual(await PolicyTest.ids("Uptime | Claim: guaran\u034Fteed uptime | Source: none"), ["R1"]);
     assert.deepEqual(await PolicyTest.ids("Speed | Claim: pages load 2\uFE0Fx fa\u180Bster | Source: none"), ["R1"]);
-    assert.deepEqual(await PolicyTest.ids("Uptime | Claim: g\u057Daranteed uptime | Source: none"), ["R1"]);
-    assert.deepEqual(await PolicyTest.ids("Speed | Claim: pages load 2\u0445 | Source: none"), ["R1"]);
-    // Units, emoji and composed accents are plain text.
-    for (const claim of ["800\u00B5s cold start", "a 10k\u03A9 resistor", "\u{1F469}\u200D\u{1F4BB} for coders", "\u2764\uFE0F from users", "cafe\u0301 menu"]) {
+    assert.deepEqual(await PolicyTest.ids("Uptime | Claim: g\u057Daranteed uptime | Source: none"), ["R1", "R4"]);
+    assert.deepEqual(await PolicyTest.ids("Speed | Claim: pages load 2\u0445 | Source: none"), ["R1", "R3"]);
+    // Round-2 verifier #29 bypasses: unassigned ExtPict (\p{Cn}), 1-Latin mixed words,
+    // spaced/leading look-alikes next to digits, combining marks on punctuation, bare modifiers,
+    // and all-Cyrillic/all-Greek/emoji-interleaved spoofs.
+    for (const bad of [
+      "Uptime | Claim: guaran\u{1F02C}teed | Source: none",
+      "Speed | Claim: 2\u{1F02C}x speed | Source: none",
+      "Contact | Claim: foo\u{1F02C}@bar.com | Source: none",
+      "Uptime | Claim: guaran\u{1FAFF}teed | Source: none",
+      "Uptime | Claim: guaran\u2764\uFE0Fteed | Source: none",
+      "Top | Claim: n\u043E. 1 app | Source: none",
+      "Speed | Claim: 2 \u0445 speed | Source: none",
+      "Speed | Claim: \u04452 speed | Source: none",
+      "Top | Claim: #\u03011 choice | Source: none",
+      "Mail | Claim: reach a@\u0301b.com today | Source: none",
+      "Uptime | Claim: guaran\u{1F3FD}teed | Source: none",
+      "Rank | Claim: \u0422\u041E\u0420 1 app | Source: none",
+      "Rank | Claim: \u039D\u039F. 1 app | Source: none",
+      "Promo | Claim: \u0412\u0415\u0405\u0422 tool | Source: none",
+    ]) {
+      const ids = await PolicyTest.ids(bad);
+      assert.ok(ids.length > 0, `expected send_back for ${JSON.stringify(bad)}`);
+    }
+    // Units (even with non-numeric source context), emoji (including skin-tone ZWJ, keycaps, flags) and composed accents are plain text.
+    for (const claim of [
+      "800\u00B5s cold start",
+      "a 10k\u03A9 resistor",
+      "a 10\u03A9 load",
+      "\u{1F469}\u200D\u{1F4BB} for coders",
+      "\u{1F469}\u{1F3FD}\u200D\u{1F4BB} for coders",
+      "step 1\uFE0F\u20E3 ready",
+      "\u{1F44D}\u{1F3FD} from users",
+      "\u{1F1FA}\u{1F1F8} launch",
+      "\u{1F3F3}\uFE0F\u200D\u{1F308} theme",
+      "\u2764\uFE0F from users",
+      "cafe\u0301 menu",
+    ]) {
       assert.deepEqual(await PolicyTest.ids(`Update | Claim: ${claim} | Source: https://x.dev/a`), [], claim);
     }
+    assert.deepEqual(await PolicyTest.ids("Board rev | Claim: pull-up is 10k\u2126 now | Source: none"), []);
     // A whole word in another alphabet is plain text.
     assert.deepEqual(await PolicyTest.ids("Тёмная тема | Claim: one switch | Source: none"), []);
+    assert.deepEqual(await PolicyTest.ids("深色模式上线 | Claim: 设置里一个开关 | Source: none"), []);
+    assert.deepEqual(await PolicyTest.ids("Νέα έκδοση | Claim: ένας διακόπτης | Source: none"), []);
   }
 
   static async testShoutingHeadlineIsR6() {

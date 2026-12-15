@@ -15,7 +15,7 @@ export class ReleasePolicy {
   static CONTRACT = "opc-release-review/1";
 
   /** Changes whenever a rule changes, so a verdict names the rules it used. */
-  static VERSION = "2026-12-15.5";
+  static VERSION = "2026-12-15.6";
 
   /** A card the desk passes is at most this long. */
   static MAX_CARD = 110;
@@ -63,22 +63,55 @@ export class ReleasePolicy {
   /**
    * Characters a reader cannot see: Unicode's default-ignorable code points (zero-width
    * spaces and joiners, variation selectors, the combining grapheme joiner, Hangul fillers),
-   * other format and control characters, private-use and unassigned code points; and a
-   * combining mark left on a Latin letter or a digit after NFC, which no keyboard writes.
-   * Hidden inside a word ("guaran<U+034F>teed") they would slip the word past the rules.
+   * bare emoji modifiers, other format and control characters, private-use and unassigned
+   * code points; and a combining mark left on a Latin letter, digit, punctuation, symbol,
+   * separator or start of string after NFC. Hidden inside a word ("guaran<U+034F>teed")
+   * or on punctuation ("#<U+0301>1") they would slip past the rules.
    */
-  static INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Co}\p{Cn}]|[\p{Script=Latin}\p{Nd}]\p{M}/u;
+  static INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Emoji_Modifier}\p{Cf}\p{Cc}\p{Co}\p{Cn}]|(?:^|[\p{Script=Latin}\p{Nd}\p{P}\p{S}\p{Z}])\p{M}/u;
 
   /**
-   * Look-alike letters: a word with at least two Latin letters and a letter of any other
-   * script ("fаster" with Cyrillic а, "gսaranteed" with Armenian ս), or a digit followed
-   * by a Cyrillic, Greek or Armenian letter ("2х"). A whole word in another script, and a
-   * unit such as "kΩ", are plain text.
+   * SI units that pair a Latin prefix or suffix with Greek µ/μ or Ω/Ω, which are plain
+   * text when not glued into a larger word.
    */
-  static MIXED_SCRIPT = /(?=(?:[\p{L}\p{M}]*\p{Script=Latin}){2})(?=[\p{L}\p{M}]*[\p{L}--\p{Script=Latin}])[\p{L}\p{M}]+|\p{Nd}[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/v;
+  static SI_UNIT = /(?<![\p{L}\p{M}])(?:[kMGTmnpuµμ]?[ΩΩ]|[µμ](?:s|m|g|l|L|A|V|W|F|H|mol|bar|Hz))(?![\p{L}\p{M}])/gu;
 
-  /** Emoji, with their variation selector and zero-width-joiner sequences, which are visible. */
-  static EMOJI = /\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*/gu;
+  /**
+   * Look-alike letters: a word mixing Latin with any other script ("fаster" with Cyrillic
+   * а, "nо" with Cyrillic о, "gսaranteed" with Armenian ս), or a Cyrillic/Greek/Armenian
+   * letter next to a digit (with or without a space, e.g., "2х", "2 х", "х2").
+   */
+  static MIXED_SCRIPT = /(?=[\p{L}\p{M}]*\p{Script=Latin})(?=[\p{L}\p{M}]*[\p{L}--\p{Script=Latin}])[\p{L}\p{M}]+|\p{Nd}[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]|[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]\p{Nd}|\p{Nd}\s+[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}](?![\p{L}\p{M}])|(?<![\p{L}\p{M}])[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]\s+\p{Nd}/v;
+
+  /**
+   * Assigned emoji sequences (excluding unassigned \p{Cn} code points): pictographs with
+   * optional skin-tone modifier, variation selector and ZWJ chains; keycap sequences; and
+   * two-letter regional flags.
+   */
+  static EMOJI = /(?:[\p{Extended_Pictographic}--\p{Cn}]\p{Emoji_Modifier}?\uFE0F?(?:\u200D[\p{Extended_Pictographic}--\p{Cn}]\p{Emoji_Modifier}?\uFE0F?)*|[0-9#*]\uFE0F\u20E3|\p{Regional_Indicator}{2})/gv;
+
+  /**
+   * Common Cyrillic, Greek and Armenian look-alikes folded to their ASCII twins for R3–R5,
+   * so all-Cyrillic or emoji-interleaved spoofs ("ТОР 1", "ВЕЅТ", "guaran❤️teed") still
+   * trigger the underlying rule.
+   */
+  static CONFUSABLES = {
+    "\u0430": "a", "\u0435": "e", "\u043E": "o", "\u0440": "p", "\u0441": "c", "\u0443": "y", "\u0445": "x", "\u0456": "i", "\u0458": "j", "\u0455": "s", "\u04BB": "h", "\u0501": "d", "\u051B": "q", "\u051D": "w",
+    "\u0410": "A", "\u0412": "B", "\u0415": "E", "\u041A": "K", "\u041C": "M", "\u041D": "H", "\u041E": "O", "\u0420": "P", "\u0421": "C", "\u0422": "T", "\u0425": "X", "\u0406": "I", "\u0408": "J", "\u0405": "S",
+    "\u03B1": "a", "\u03BF": "o", "\u03C1": "p", "\u03C5": "u", "\u03C7": "x", "\u03BD": "v", "\u03BA": "k", "\u03B9": "i",
+    "\u0391": "A", "\u0392": "B", "\u0395": "E", "\u0396": "Z", "\u0397": "H", "\u0399": "I", "\u039A": "K", "\u039C": "M", "\u039D": "N", "\u039F": "O", "\u03A1": "P", "\u03A4": "T", "\u03A5": "Y", "\u03A7": "X",
+    "\u0570": "h", "\u0578": "n", "\u057D": "u", "\u0585": "o", "\u0573": "g",
+  };
+
+  /**
+   * Strip assigned emoji, normalize NFKC and fold look-alikes before R3–R5 matching.
+   *
+   * :param text: Part or full text of the card.
+   * :return: Normalized, confusable-folded plain text.
+   */
+  static fold(text) {
+    return String(text).replace(ReleasePolicy.EMOJI, "").normalize("NFKC").replace(/[\u0370-\u058F]/g, (c) => ReleasePolicy.CONFUSABLES[c] || c);
+  }
 
   /** The separator between parts: a pipe, ASCII or full-width, with any spaces around it. */
   static SEPARATOR = /\s*[|｜]\s*/;
@@ -190,7 +223,7 @@ export class ReleasePolicy {
       findings.push(ReleasePolicy.finding("R1", "source", "Add \"Source: <link>\", or \"Source: none\" when the claim needs no proof."));
     }
     const text = parsed.raw.replace(ReleasePolicy.EMOJI, "");
-    if (ReleasePolicy.INVISIBLE.test(text) || ReleasePolicy.MIXED_SCRIPT.test(text)) {
+    if (ReleasePolicy.INVISIBLE.test(text) || ReleasePolicy.MIXED_SCRIPT.test(text.replace(ReleasePolicy.SI_UNIT, ""))) {
       findings.push(ReleasePolicy.finding("R1", "card", "Use plain text: remove invisible characters and letters from another alphabet inside a word."));
     }
     if (!findings.length && !parsed.inOrder) {
@@ -209,7 +242,7 @@ export class ReleasePolicy {
 
   /** R3: a number or a comparison, in any part but the source, comes with a link to its proof. */
   static checkMeasuredClaim(parsed) {
-    const text = [parsed.headline, parsed.claim, parsed.extra].join(" | ").normalize("NFKC");
+    const text = ReleasePolicy.fold([parsed.headline, parsed.claim, parsed.extra].join(" | "));
     if (!ReleasePolicy.MEASURED_CLAIM.test(text)) {
       return [];
     }
@@ -223,7 +256,7 @@ export class ReleasePolicy {
   static checkPromises(parsed) {
     const findings = [];
     for (const [field, value] of [["headline", parsed.headline], ["claim", parsed.claim], ["card", parsed.extra]]) {
-      if (ReleasePolicy.PROMISE.test(value.normalize("NFKC"))) {
+      if (ReleasePolicy.PROMISE.test(ReleasePolicy.fold(value))) {
         findings.push(ReleasePolicy.finding("R4", field, "Remove the promise (such as \"guaranteed\" or \"100%\"); say what was tested instead."));
       }
     }
@@ -232,7 +265,7 @@ export class ReleasePolicy {
 
   /** R5: no email addresses or phone numbers on a public card. */
   static checkPersonalData(text) {
-    const plain = text.normalize("NFKC");
+    const plain = ReleasePolicy.fold(text);
     const withoutLinks = plain.replace(/https?:\/\/\S+/gi, "");
     const digitsLeft = plain.replace(ReleasePolicy.LINKS, "").replace(ReleasePolicy.NOT_PHONE, "");
     if (ReleasePolicy.EMAIL.test(withoutLinks) || ReleasePolicy.PHONE.test(digitsLeft)) {
