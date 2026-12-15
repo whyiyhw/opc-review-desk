@@ -66,6 +66,11 @@ class PolicyTest {
     // A date is not a phone number, but a phone number dressed as a path still is.
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: lands 2026-12-20 | Source: none"), []);
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: call 555.010.9999/x | Source: none"), ["R5"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: call 555.010.999 | Source: none"), ["R5"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: call 415\u2011555\u20110199 | Source: none"), ["R5"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: mail https://a.co/ceo@acme.com | Source: none"), ["R5"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: call https://a.co/+1-415-555-0199 | Source: none"), ["R5"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: see https://medium.com/@alice.smith/post | Source: none"), []);
   }
 
   static async testEveryPartIsRead() {
@@ -96,9 +101,12 @@ class PolicyTest {
     assert.deepEqual(await PolicyTest.ids("Uptime update | Claim: guarantees uptime | Source: none"), ["R4"]);
     assert.deepEqual(await PolicyTest.ids("Build update | Claim: bug-free builds | Source: none"), ["R4"]);
     assert.deepEqual(await PolicyTest.ids("Growth update | Claim: 2100% more users | Source: https://x.dev/a"), []);
-    for (const card of ["Release 2026.12.15 | Claim: one switch | Source: none", "Release 20261215 | Claim: one switch | Source: none", "Version update | Claim: ver 12.34.56.78 | Source: none"]) {
+    for (const card of ["Release 2026.12.15 | Claim: one switch | Source: none", "Release v2026.12.15 | Claim: one switch | Source: none", "Release 20261215 | Claim: one switch | Source: none", "Version update | Claim: ver 12.34.56.78 | Source: none"]) {
       assert.deepEqual(await PolicyTest.ids(card), [], card);
     }
+    assert.deepEqual(await PolicyTest.ids("Uptime update | Claim: risk\u2011free and bug\u2011free | Source: none"), ["R4"]);
+    assert.deepEqual(await PolicyTest.ids("Rank update | Claim: \u2116 1 editor | Source: none"), ["R3"]);
+    assert.deepEqual(await PolicyTest.ids("Rank update | Claim: loads 2x faster | Source: 1.2"), ["R3"]);
     assert.deepEqual(await PolicyTest.ids("Call update | Claim: call 5550100 | Source: none"), ["R5"]);
   }
 
@@ -107,8 +115,8 @@ class PolicyTest {
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: guaran\u200bteed zero bu\u200bgs | Source: none"), ["R1"]);
     assert.deepEqual(await PolicyTest.ids("Dark mode ships | Claim: 2\u0445 f\u0430ster | Source: none"), ["R1", "R3"]);
     // Default-ignorable marks, and look-alikes from other scripts.
-    assert.deepEqual(await PolicyTest.ids("Uptime | Claim: guaran\u034Fteed uptime | Source: none"), ["R1"]);
-    assert.deepEqual(await PolicyTest.ids("Speed | Claim: pages load 2\uFE0Fx fa\u180Bster | Source: none"), ["R1"]);
+    assert.deepEqual(await PolicyTest.ids("Uptime | Claim: guaran\u034Fteed uptime | Source: none"), ["R1", "R4"]);
+    assert.deepEqual(await PolicyTest.ids("Speed | Claim: pages load 2\uFE0Fx fa\u180Bster | Source: none"), ["R1", "R3"]);
     assert.deepEqual(await PolicyTest.ids("Uptime | Claim: g\u057Daranteed uptime | Source: none"), ["R1", "R4"]);
     assert.deepEqual(await PolicyTest.ids("Speed | Claim: pages load 2\u0445 | Source: none"), ["R1", "R3"]);
     // Round-2 verifier #29 bypasses: unassigned ExtPict (\p{Cn}), 1-Latin mixed words,
@@ -129,6 +137,24 @@ class PolicyTest {
       "Rank | Claim: \u0422\u041E\u0420 1 app | Source: none",
       "Rank | Claim: \u039D\u039F. 1 app | Source: none",
       "Promo | Claim: \u0412\u0415\u0405\u0422 tool | Source: none",
+      // Round-3 verifier & Web Gemini red-team bypasses: keycaps, IPA/small-caps, Cherokee, Lisu,
+      // missing Cyrillic/Greek, combining marks on Cyrillic/circled digits, hyphenated digit+lookalike.
+      "Dark mode | Claim: 1\uFE0F\u20E30\uFE0F\u20E30\uFE0F\u20E3% uptime, 2\uFE0F\u20E3x, call 5\uFE0F\u20E355-0199 | Source: none",
+      "Rank | Claim: Top 1\uFE0F\u20E3 app | Source: none",
+      "Rank | Claim: #\uFE0F\u20E31 app | Source: none",
+      "Speed | Claim: 2\uFE0F\u20E3x speed | Source: none",
+      "Dark mode | Claim: \u0261uaranteed 2\uAB53 f\u0251ster | Source: none",
+      "Speed | Claim: fa\uA731ter and be\uA731t | Source: none",
+      "Speed | Claim: \u03A4\u051C\u04C0\u03F9\u0415 as fast | Source: none",
+      "Speed | Claim: \u04BB\u0430\u04CF\u03BD\u0435\u0501 load time | Source: none",
+      "Mail | Claim: ask \u0445@\u0445.\u03F2\u043E | Source: none",
+      "Promo | Claim: \u13F4\u13AC\u13DA\u13A2 tool | Source: none",
+      "Promo | Claim: \uA4D0\uA4F0\uA4E2\uA4D4 tool | Source: none",
+      "Speed | Claim: 2\uA4EB speed | Source: none",
+      "Promo | Claim: \u0412\u0415\u0301\u0405\u0422 tool | Source: none",
+      "Rank | Claim: \u0422\u041E\u0323\u0420 1 app | Source: none",
+      "Promo | Claim: \u2460\u030100% uptime | Source: https://x.dev/a",
+      "Speed | Claim: 2-\u0445 speed | Source: none",
     ]) {
       const ids = await PolicyTest.ids(bad);
       assert.ok(ids.length > 0, `expected send_back for ${JSON.stringify(bad)}`);
@@ -136,11 +162,13 @@ class PolicyTest {
     // Units (even with non-numeric source context), emoji (including skin-tone ZWJ, keycaps, flags) and composed accents are plain text.
     for (const claim of [
       "800\u00B5s cold start",
+      "uses 10\u00B5J per wake",
       "a 10k\u03A9 resistor",
       "a 10\u03A9 load",
       "\u{1F469}\u200D\u{1F4BB} for coders",
       "\u{1F469}\u{1F3FD}\u200D\u{1F4BB} for coders",
       "step 1\uFE0F\u20E3 ready",
+      "step 1\u20E3 ready",
       "\u{1F44D}\u{1F3FD} from users",
       "\u{1F1FA}\u{1F1F8} launch",
       "\u{1F3F3}\uFE0F\u200D\u{1F308} theme",
@@ -159,6 +187,11 @@ class PolicyTest {
   static async testShoutingHeadlineIsR6() {
     assert.deepEqual(await PolicyTest.ids("DARK MODE SHIPS | Claim: one switch | Source: none"), ["R6"]);
     assert.deepEqual(await PolicyTest.ids("Dark mode ships!! | Claim: one switch | Source: none"), ["R6"]);
+    assert.deepEqual(await PolicyTest.ids("\uFF28\uFF35\uFF27\uFF25 \uFF2C\uFF21\uFF35\uFF2E\uFF23\uFF28\uFF01\uFF01 | Claim: new theme | Source: none"), ["R6"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships\u203C | Claim: one switch | Source: none"), ["R6"]);
+    assert.deepEqual(await PolicyTest.ids("Dark mode ships\u203C\uFE0F | Claim: one switch | Source: none"), ["R6"]);
+    assert.deepEqual(await PolicyTest.ids("\u{1D412}\u{1D407}\u{1D408}\u{1D40F}\u{1D412} \u{1D40D}\u{1D40E}\u{1D416} | Claim: one switch | Source: none"), ["R6"]);
+    assert.deepEqual(await PolicyTest.ids("\u0405\u041D\u0406\u0420\u0405 \u041D\u041E\u051C | Claim: one switch | Source: none"), ["R6"]);
   }
 
   static async testSameCardSameAnswer() {

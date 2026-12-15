@@ -15,7 +15,7 @@ export class ReleasePolicy {
   static CONTRACT = "opc-release-review/1";
 
   /** Changes whenever a rule changes, so a verdict names the rules it used. */
-  static VERSION = "2026-12-15.6";
+  static VERSION = "2026-12-15.7";
 
   /** A card the desk passes is at most this long. */
   static MAX_CARD = 110;
@@ -45,8 +45,8 @@ export class ReleasePolicy {
   /** Promises a release note should not make. "2100%" is a number, not a promise. */
   static PROMISE = /\bguarantee[sd]?\b|(?<![\d.])100\s*(%|percent\b)|\bnever (fails?|crash(es)?|breaks?)\b|\balways works?\b|\brisk[- ]free\b|\bbug[- ]?free\b|\bzero[- ]bugs?\b/i;
 
-  /** A link: a host with a dot, with or without the scheme and a path. */
-  static LINK = /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i;
+  /** A link: a host with a dot and a 2+ letter (or punycode) TLD, with optional scheme, port and path. */
+  static LINK = /^(https?:\/\/)?([a-z0-9-]+\.)+([a-z]{2,}|xn--[a-z0-9-]+)(:\d{1,5})?(\/\S*)?$/i;
 
   static EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 
@@ -55,62 +55,83 @@ export class ReleasePolicy {
 
   /**
    * Dates and version numbers, whose digits are not a phone number: 2026-12-20,
-   * 2026.12.15, 20261215 and v1.2.3 or 12.34.56.78. A version part has at most three
-   * digits, so 555.010.9999 is still a phone number.
+   * 2026.12.15, 20261215, CalVer/SemVer with a leading "v" (v2026.12.15, v1.2.3), and
+   * dotted quads like 12.34.56.78 (1-2 digits per segment, so 555.010.999 and
+   * 555.010.9999 stay phone numbers).
    */
-  static NOT_PHONE = /\b(19|20)\d{2}([-.])\d{2}\2\d{2}\b|\b(19|20)\d{6}\b|\bv?\d{1,3}(\.\d{1,3}){2,}\b/gi;
+  static NOT_PHONE = /\b(19|20)\d{2}([-.])\d{2}\2\d{2}\b|\b(19|20)\d{6}\b|\bv\d{1,4}(\.\d{1,3}){2,}\b|\b\d{1,2}(\.\d{1,2}){3}\b/gi;
 
   /**
    * Characters a reader cannot see: Unicode's default-ignorable code points (zero-width
    * spaces and joiners, variation selectors, the combining grapheme joiner, Hangul fillers),
    * bare emoji modifiers, other format and control characters, private-use and unassigned
-   * code points; and a combining mark left on a Latin letter, digit, punctuation, symbol,
-   * separator or start of string after NFC. Hidden inside a word ("guaran<U+034F>teed")
-   * or on punctuation ("#<U+0301>1") they would slip past the rules.
+   * code points; and a combining mark left on a Latin letter, any number (\p{N}, including
+   * circled digits), punctuation, symbol, separator or start of string after NFC. Hidden
+   * inside a word ("guaran<U+034F>teed") or on punctuation ("#<U+0301>1") they would slip
+   * past the rules.
    */
-  static INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Emoji_Modifier}\p{Cf}\p{Cc}\p{Co}\p{Cn}]|(?:^|[\p{Script=Latin}\p{Nd}\p{P}\p{S}\p{Z}])\p{M}/u;
+  static INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Emoji_Modifier}\p{Cf}\p{Cc}\p{Co}\p{Cn}]|(?:^|[\p{Script=Latin}\p{N}\p{P}\p{S}\p{Z}])\p{M}/u;
 
   /**
    * SI units that pair a Latin prefix or suffix with Greek µ/μ or Ω/Ω, which are plain
    * text when not glued into a larger word.
    */
-  static SI_UNIT = /(?<![\p{L}\p{M}])(?:[kMGTmnpuµμ]?[ΩΩ]|[µμ](?:s|m|g|l|L|A|V|W|F|H|mol|bar|Hz))(?![\p{L}\p{M}])/gu;
+  static SI_UNIT = /(?<![\p{L}\p{M}])(?:[kMGTmnpuµμ]?[ΩΩ]|[µμ](?:s|m|g|l|L|A|V|W|F|H|J|N|C|T|M|Pa|mol|bar|Hz))(?![\p{L}\p{M}])/gu;
 
   /**
    * Look-alike letters: a word mixing Latin with any other script ("fаster" with Cyrillic
-   * а, "nо" with Cyrillic о, "gսaranteed" with Armenian ս), or a Cyrillic/Greek/Armenian
-   * letter next to a digit (with or without a space, e.g., "2х", "2 х", "х2").
+   * а, "nо" with Cyrillic о, "gսaranteed" with Armenian ս), IPA/small-cap homoglyphs
+   * ("ɡuaranteed", "2ꭓ", "faꜱter"), or a Cyrillic/Greek/Armenian/Cherokee/Lisu letter
+   * next to a digit (with or without a separator like space, dot or hyphen).
    */
-  static MIXED_SCRIPT = /(?=[\p{L}\p{M}]*\p{Script=Latin})(?=[\p{L}\p{M}]*[\p{L}--\p{Script=Latin}])[\p{L}\p{M}]+|\p{Nd}[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]|[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]\p{Nd}|\p{Nd}\s+[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}](?![\p{L}\p{M}])|(?<![\p{L}\p{M}])[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]\s+\p{Nd}/v;
+  static MIXED_SCRIPT = /(?=[\p{L}\p{M}]*\p{Script=Latin})(?=[\p{L}\p{M}]*[\p{L}--\p{Script=Latin}])[\p{L}\p{M}]+|[\u0250-\u02AF\u1D00-\u1D25\uA730\uA731\uAB53]|\p{Nd}[\s·\-]*[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}\p{Script=Cherokee}\p{Script=Lisu}](?![\p{L}\p{M}])|(?<![\p{L}\p{M}])[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}\p{Script=Cherokee}\p{Script=Lisu}][\s·\-]*\p{Nd}|\p{Nd}[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}\p{Script=Cherokee}\p{Script=Lisu}]|[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}\p{Script=Cherokee}\p{Script=Lisu}]\p{Nd}/v;
 
   /**
    * Assigned emoji sequences (excluding unassigned \p{Cn} code points): pictographs with
-   * optional skin-tone modifier, variation selector and ZWJ chains; keycap sequences; and
-   * two-letter regional flags.
+   * optional skin-tone modifier, variation selector and ZWJ chains; keycap sequences (with
+   * or without U+FE0F); and two-letter regional flags.
    */
-  static EMOJI = /(?:[\p{Extended_Pictographic}--\p{Cn}]\p{Emoji_Modifier}?\uFE0F?(?:\u200D[\p{Extended_Pictographic}--\p{Cn}]\p{Emoji_Modifier}?\uFE0F?)*|[0-9#*]\uFE0F\u20E3|\p{Regional_Indicator}{2})/gv;
+  static EMOJI = /(?:[\p{Extended_Pictographic}--\p{Cn}]\p{Emoji_Modifier}?\uFE0F?(?:\u200D[\p{Extended_Pictographic}--\p{Cn}]\p{Emoji_Modifier}?\uFE0F?)*|[0-9#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2})/gv;
 
   /**
-   * Common Cyrillic, Greek and Armenian look-alikes folded to their ASCII twins for R3–R5,
-   * so all-Cyrillic or emoji-interleaved spoofs ("ТОР 1", "ВЕЅТ", "guaran❤️teed") still
-   * trigger the underlying rule.
+   * Cyrillic, Greek, Armenian, Cherokee, Lisu and Latin-IPA/small-cap look-alikes folded
+   * to their ASCII twins for R3–R6, so all-non-Latin, IPA or emoji-interleaved spoofs
+   * ("ТОР 1", "ВЕЅТ", "ɡuaranteed", "guaran❤️teed") still trigger the underlying rule.
    */
   static CONFUSABLES = {
-    "\u0430": "a", "\u0435": "e", "\u043E": "o", "\u0440": "p", "\u0441": "c", "\u0443": "y", "\u0445": "x", "\u0456": "i", "\u0458": "j", "\u0455": "s", "\u04BB": "h", "\u0501": "d", "\u051B": "q", "\u051D": "w",
-    "\u0410": "A", "\u0412": "B", "\u0415": "E", "\u041A": "K", "\u041C": "M", "\u041D": "H", "\u041E": "O", "\u0420": "P", "\u0421": "C", "\u0422": "T", "\u0425": "X", "\u0406": "I", "\u0408": "J", "\u0405": "S",
-    "\u03B1": "a", "\u03BF": "o", "\u03C1": "p", "\u03C5": "u", "\u03C7": "x", "\u03BD": "v", "\u03BA": "k", "\u03B9": "i",
-    "\u0391": "A", "\u0392": "B", "\u0395": "E", "\u0396": "Z", "\u0397": "H", "\u0399": "I", "\u039A": "K", "\u039C": "M", "\u039D": "N", "\u039F": "O", "\u03A1": "P", "\u03A4": "T", "\u03A5": "Y", "\u03A7": "X",
-    "\u0570": "h", "\u0578": "n", "\u057D": "u", "\u0585": "o", "\u0573": "g",
+    "\u0131": "i", "\u0237": "j", "\u0251": "a", "\u0261": "g", "\u0262": "g", "\u026A": "i", "\u0274": "n", "\u0280": "r", "\u028F": "y", "\u0299": "b", "\u029C": "h", "\u029F": "l",
+    "\u1D00": "a", "\u1D04": "c", "\u1D05": "d", "\u1D07": "e", "\u1D0A": "j", "\u1D0B": "k", "\u1D0D": "m", "\u1D0F": "o", "\u1D18": "p", "\u1D1B": "t", "\u1D1C": "u", "\u1D20": "v", "\u1D21": "w", "\u1D22": "z",
+    "\uA730": "f", "\uA731": "s", "\uAB53": "x",
+    "\u0430": "a", "\u0435": "e", "\u043E": "o", "\u0440": "p", "\u0441": "c", "\u0443": "y", "\u0445": "x", "\u0454": "e", "\u0456": "i", "\u0458": "j", "\u0455": "s", "\u0475": "v", "\u04BB": "h", "\u04CF": "l", "\u0501": "d", "\u051B": "q", "\u051D": "w",
+    "\u0410": "A", "\u0412": "B", "\u0415": "E", "\u041A": "K", "\u041C": "M", "\u041D": "H", "\u041E": "O", "\u0420": "P", "\u0421": "C", "\u0422": "T", "\u0425": "X", "\u0406": "I", "\u0408": "J", "\u0405": "S", "\u0474": "V", "\u04C0": "I", "\u0500": "D", "\u051C": "W",
+    "\u03B1": "a", "\u03BF": "o", "\u03C1": "p", "\u03C5": "u", "\u03C7": "x", "\u03BD": "v", "\u03BA": "k", "\u03B9": "i", "\u03F2": "c",
+    "\u0391": "A", "\u0392": "B", "\u0395": "E", "\u0396": "Z", "\u0397": "H", "\u0399": "I", "\u039A": "K", "\u039C": "M", "\u039D": "N", "\u039F": "O", "\u03A1": "P", "\u03A4": "T", "\u03A5": "Y", "\u03A7": "X", "\u03F9": "C",
+    "\u054C": "R", "\u054D": "U", "\u054F": "S", "\u0555": "O", "\u0570": "h", "\u0578": "n", "\u057C": "n", "\u057D": "u", "\u0585": "o", "\u0573": "g",
+    "\u13A0": "D", "\u13A1": "R", "\u13A2": "T", "\u13A9": "y", "\u13AA": "A", "\u13AB": "J", "\u13AC": "E", "\u13B3": "W", "\u13B7": "M", "\u13BB": "H", "\u13BD": "Y", "\u13BE": "G", "\u13C0": "G", "\u13C2": "h", "\u13C3": "Z", "\u13CF": "C", "\u13D2": "R", "\u13D4": "W", "\u13D5": "S", "\u13D9": "V", "\u13DA": "S", "\u13DE": "L", "\u13DF": "C", "\u13E2": "P", "\u13E6": "K", "\u13F4": "B",
+    "\uA4D0": "B", "\uA4D1": "P", "\uA4D2": "d", "\uA4D3": "D", "\uA4D4": "T", "\uA4D6": "G", "\uA4D7": "K", "\uA4DA": "C", "\uA4DB": "C", "\uA4DC": "Z", "\uA4DD": "F", "\uA4DE": "F", "\uA4DF": "M", "\uA4E0": "N", "\uA4E1": "L", "\uA4E2": "S", "\uA4E3": "R", "\uA4E6": "V", "\uA4E7": "H", "\uA4E9": "H", "\uA4EA": "W", "\uA4EB": "X", "\uA4EC": "Y", "\uA4EE": "A", "\uA4F0": "E", "\uA4F2": "I", "\uA4F3": "O", "\uA4F4": "U", "\uA4F6": "U", "\uA4F7": "J",
   };
 
+  static CONFUSABLE_RE = new RegExp(`[${Object.keys(ReleasePolicy.CONFUSABLES).join("")}]`, "g");
+
   /**
-   * Strip assigned emoji, normalize NFKC and fold look-alikes before R3–R5 matching.
+   * Unwrap keycap digits/symbols, strip remaining assigned emoji, normalize Unicode dashes,
+   * decompose NFKD without combining marks, and fold look-alikes before R3–R6 matching.
    *
    * :param text: Part or full text of the card.
    * :return: Normalized, confusable-folded plain text.
    */
   static fold(text) {
-    return String(text).replace(ReleasePolicy.EMOJI, "").normalize("NFKC").replace(/[\u0370-\u058F]/g, (c) => ReleasePolicy.CONFUSABLES[c] || c);
+    const map = (c) => ReleasePolicy.CONFUSABLES[c] || c;
+    return String(text)
+      .replace(/\u2116/g, "No.")
+      .replace(/\u203C\uFE0F?/g, "!!")
+      .replace(/([0-9#*])\uFE0F?\u20E3/g, "$1")
+      .replace(ReleasePolicy.EMOJI, "")
+      .replace(/[\p{Pd}\u2212]/gu, "-")
+      .replace(ReleasePolicy.CONFUSABLE_RE, map)
+      .normalize("NFKD")
+      .replace(/\p{M}+/gu, "")
+      .replace(ReleasePolicy.CONFUSABLE_RE, map);
   }
 
   /** The separator between parts: a pipe, ASCII or full-width, with any spaces around it. */
@@ -266,9 +287,11 @@ export class ReleasePolicy {
   /** R5: no email addresses or phone numbers on a public card. */
   static checkPersonalData(text) {
     const plain = ReleasePolicy.fold(text);
-    const withoutLinks = plain.replace(/https?:\/\/\S+/gi, "");
-    const digitsLeft = plain.replace(ReleasePolicy.LINKS, "").replace(ReleasePolicy.NOT_PHONE, "");
-    if (ReleasePolicy.EMAIL.test(withoutLinks) || ReleasePolicy.PHONE.test(digitsLeft)) {
+    const withoutSafeLinks = plain.replace(ReleasePolicy.LINKS, (match) => (
+      /\+\d(?:[.-]?\d){6,}|\b\d{3}[.-]\d{3,4}[.-]\d{3,4}\b/.test(match) ? match : ""
+    ));
+    const digitsLeft = withoutSafeLinks.replace(ReleasePolicy.NOT_PHONE, "");
+    if (ReleasePolicy.EMAIL.test(plain) || ReleasePolicy.PHONE.test(digitsLeft)) {
       return [ReleasePolicy.finding("R5", "card", "Remove the email address or phone number: release cards are public.")];
     }
     return [];
@@ -276,9 +299,10 @@ export class ReleasePolicy {
 
   /** R6: a headline that informs rather than shouts. */
   static checkHeadline(parsed) {
-    const letters = parsed.headline.replace(/[^A-Za-z]/g, "");
+    const headline = ReleasePolicy.fold(parsed.headline);
+    const letters = headline.replace(/[^A-Za-z]/g, "");
     const shouting = letters.length >= 4 && letters === letters.toUpperCase();
-    if (shouting || /!{2,}/.test(parsed.headline)) {
+    if (shouting || /!{2,}/.test(headline)) {
       return [ReleasePolicy.finding("R6", "headline", "Write the headline in sentence case, without \"!!\".")];
     }
     return [];
