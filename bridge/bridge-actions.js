@@ -46,7 +46,10 @@ class BridgeActions {
    */
   static reviewCardAction() {
     return {
-      name: ReviewAction.NAME,
+      // Literal, not ReviewAction.NAME: static indexers (e.g. Rayo) read this module as
+      // source text and only recognise a quoted action name followed by its effect.
+      // The test suite checks it still equals ReviewAction.NAME.
+      name: "review_release_card",
       description: ReviewAction.DESCRIPTION,
       effect: "read",
       availability: "bridge",

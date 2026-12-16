@@ -118,6 +118,23 @@ class BridgeTest {
   }
 
   /**
+   * Static indexers (such as Rayo) read bridge-actions.js as text and match a quoted
+   * `name` followed by `effect`, plus a `["*"]` constant referenced by callerOrigins.
+   * The runtime value must stay ReviewAction.NAME, but the source must be readable.
+   */
+  static async testBridgeSourceIsStaticallyReadable() {
+    const source = await readFile(new URL("../bridge/bridge-actions.js", import.meta.url), "utf8");
+    const action = source.match(/name:\s*["']([A-Za-z0-9_]+)["'][\s\S]{0,1200}?effect:\s*["']([a-z]+)["']/);
+    assert.ok(action, "no quoted name followed by effect in bridge-actions.js");
+    assert.equal(action[1], ACTION);
+    assert.equal(action[2], "read");
+    assert.match(source, /EVERY_SITE\s*=\s*\[\s*["']\*["']\s*\]/);
+    assert.match(source, /callerOrigins:\s*BridgeActions\.EVERY_SITE/);
+    const bridge = await BridgeTest.registryFor("../bridge/bridge-actions.js");
+    assert.equal(bridge.definitions[0].name, ACTION);
+  }
+
+  /**
    * The page action and the bridge action give identical results for the same card,
    * refusals included, and the same as ReleasePolicy.review.
    */
@@ -144,4 +161,5 @@ class BridgeTest {
 
 test("the bridge manifest loads bridge-actions.js", BridgeTest.testBridgeManifestNamesTheModule);
 test("the bridge shares review_release_card with \"*\" only as a read", BridgeTest.testBridgeSharesOneReadWithEveryOrigin);
+test("the bridge source is statically readable by indexers", BridgeTest.testBridgeSourceIsStaticallyReadable);
 test("the page action and the bridge action return identical results", BridgeTest.testPageAndBridgeAgree);
